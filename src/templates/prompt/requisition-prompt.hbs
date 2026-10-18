@@ -17,6 +17,17 @@
                     <span class="dh-field__span">{{baseTarget}}</span>
                 </div>
                 <div class="dh-field__wrapper">
+                    <span class="dh-field__span">Item Modifier</span>
+                    <span class="dh-field__span">{{modifiers.requisition}}</span>
+                </div>
+                {{!-- Free-hand modifier, same field name as every other prompt. Sits above the
+                      target so the arithmetic reads downwards: base, items, by hand, result. --}}
+                <div class="dh-field__wrapper">
+                    <span class="dh-field__span">Modifier</span>
+                    <input class="dh-field__input" type="number" data-dtype="Number"
+                           name="modifiers.modifier" value="{{modifiers.modifier}}" />
+                </div>
+                <div class="dh-field__wrapper">
                     <span class="dh-field__span">Combined Modifier</span>
                     <span class="dh-field__span">{{modifierTotal}}</span>
                 </div>
@@ -24,16 +35,20 @@
                     <span class="dh-field__span">Target</span>
                     <span class="dh-field__span">{{modifiedTarget}}</span>
                 </div>
-                {{#if warbandActor}}
-                    <div class="dh-field__wrapper">
-                        <span class="dh-field__span">Warband Subtlety</span>
-                        <span class="dh-field__span">{{warbandActor.subtlety.value}} / {{warbandActor.subtlety.max}}</span>
-                    </div>
-                {{else}}
-                    <div class="dh-field__wrapper">
-                        <span class="dh-field__span">Warband Subtlety</span>
-                        <span class="dh-field__span">No Warband Tracker found</span>
-                    </div>
+                {{!-- GM only. Players spend Subtlety but are not shown it, nor told a tracker
+                      exists; the cost is reported to the GM by whisper instead. --}}
+                {{#if isGM}}
+                    {{#if warbandActor}}
+                        <div class="dh-field__wrapper">
+                            <span class="dh-field__span">Warband Subtlety</span>
+                            <span class="dh-field__span">{{warbandActor.subtlety.value}} / {{warbandActor.subtlety.max}}</span>
+                        </div>
+                    {{else}}
+                        <div class="dh-field__wrapper">
+                            <span class="dh-field__span">Warband Subtlety</span>
+                            <span class="dh-field__span">No Warband Tracker found</span>
+                        </div>
+                    {{/if}}
                 {{/if}}
             </div>
 
