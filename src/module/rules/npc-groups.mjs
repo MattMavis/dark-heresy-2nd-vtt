@@ -91,6 +91,14 @@ export function chooseWeapon(weapons, distance, preference = 'auto', override = 
  * Assign targets. `check(member, target)` resolves to {ok, distance, weapon} or {ok: false, reason}.
  * Focus: everyone on targets[0]. Split: fewest attackers so far, ties to the nearest.
  */
+/** Hostile (or secret) attackers shoot the players' side; friendly or neutral attackers shoot hostile non-player tokens. */
+export function isEnemy(attackerDisposition, target) {
+    const players = target.hasPlayerOwner || target.disposition === 1;
+    return attackerDisposition === 1 || attackerDisposition === 0
+        ? !players && (target.disposition === -1 || target.disposition === -2)
+        : players;
+}
+
 export async function assignTargets(members, targets, check, mode) {
     const load = new Map(targets.map((t) => [t, 0]));
     const out = [];

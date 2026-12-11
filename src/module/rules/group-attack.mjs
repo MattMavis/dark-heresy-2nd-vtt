@@ -2,7 +2,7 @@ import { DHTargetedActionManager } from '../actions/targeted-action-manager.mjs'
 import { WeaponActionData } from '../rolls/action-data.mjs';
 import { attackActionNames } from './combat-actions.mjs';
 import { aimModifiers } from './aim.mjs';
-import { assignTargets, chooseWeapon } from './npc-groups.mjs';
+import { assignTargets, chooseWeapon, isEnemy } from './npc-groups.mjs';
 import { memberActor, mobFlag, saveMembers, writeBackWeapon } from './mob-token.mjs';
 import { DarkHeresySettings } from '../dark-heresy-settings.mjs';
 
@@ -11,9 +11,9 @@ const esc = (s) => foundry.utils.escapeHTML(String(s));
 const isDefeated = (token, combat) => token.document.hidden || token.actor?.statuses?.has(CONFIG.specialStatusEffects.DEFEATED)
     || combat?.combatants.some((c) => c.tokenId === token.id && c.isDefeated);
 
-export function enemyTokens(combat) {
-    return canvas.tokens.placeables.filter((t) => t.actor && !isDefeated(t, combat)
-        && (t.actor.hasPlayerOwner || t.document.disposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY));
+export function enemyTokens(combat, attackerDisposition = CONST.TOKEN_DISPOSITIONS.HOSTILE, exclude = new Set()) {
+    return canvas.tokens.placeables.filter((t) => t.actor && !exclude.has(t.id) && !isDefeated(t, combat)
+        && isEnemy(attackerDisposition, { disposition: t.document.disposition, hasPlayerOwner: t.actor.hasPlayerOwner }));
 }
 
 export function hasLineOfSight(a, b) {
@@ -104,7 +104,8 @@ export async function runGroupAttack(combat, rep, mode, settings, attackers = bu
         if (targeted.length !== 1) return ui.notifications.warn('Target exactly one token for a focus attack.');
         targets = targeted;
     } else {
-        targets = enemyTokens(combat);
+        const own = new Set([rep.tokenId, ...members.map((m) => m.token?.id)].filter(Boolean));
+        targets = enemyTokens(combat, rep.token?.disposition, own);
         if (!targets.length) return ui.notifications.warn('No enemy tokens on this scene.');
     }
 
