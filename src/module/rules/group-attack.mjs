@@ -5,6 +5,8 @@ import { aimModifiers } from './aim.mjs';
 import { assignTargets, chooseWeapon, isEnemy } from './npc-groups.mjs';
 import { memberActor, mobFlag, saveMembers, writeBackWeapon } from './mob-token.mjs';
 import { DarkHeresySettings } from '../dark-heresy-settings.mjs';
+import { aggregateFireLines, drawFireLines } from './fire-lines.mjs';
+import { broadcastFireLines } from '../sockets.mjs';
 import { halfAttackers } from './morale.mjs';
 import { status, subjectOf } from './morale-runner.mjs';
 
@@ -127,6 +129,7 @@ export async function runGroupAttack(combat, rep, mode, settings, attackers = bu
 
     const plan = await assignTargets(members.filter((m) => m.actor), targets, check, mode);
     for (const m of members.filter((x) => !x.actor)) skip(m, 'no actor');
+    const shots = [];
     const firing = pinned ? new Set(plan.filter((p) => p.weapon).slice(0, halfAttackers(members.length)).map((p) => p.member.id)) : null;
     for (const p of plan) {
         if (!p.weapon) { skip(p.member, p.reason); continue; }
@@ -138,6 +141,7 @@ export async function runGroupAttack(combat, rep, mode, settings, attackers = bu
                 speaker: p.member.mob ? ChatMessage.getSpeaker({ token: p.member.mob }) : null,
             });
             if (r.ok && p.member.own) writeBackWeapon(p.member.member, p.weapon.item);
+            if (r.ok && p.member.token && p.target?.id) shots.push({ from: p.member.token.id, to: p.target.id });
             if (r.ok) lines.push(`${esc(p.member.name)} → ${esc(p.target.name)} (${esc(p.weapon.item.name)}, ${p.distance}m)`);
             else skip(p.member, r.reason);
         } catch (err) {
@@ -146,6 +150,10 @@ export async function runGroupAttack(combat, rep, mode, settings, attackers = bu
         }
     }
 
+    const fireLines = aggregateFireLines(shots);
+    const sceneId = canvas.scene?.id;
+    drawFireLines(sceneId, fireLines);
+    broadcastFireLines(sceneId, fireLines);
     if (mob) await saveMembers(rep.token, attackers.map((a) => a.member));
     const mod = settings.modifier ? ` | Group modifier ${settings.modifier > 0 ? '+' : ''}${settings.modifier}` : '';
     await ChatMessage.implementation.create({

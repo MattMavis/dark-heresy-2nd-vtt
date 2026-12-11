@@ -1,5 +1,6 @@
 // NPC combat groups: planning, turn entries, per-member turn automation, target assignment.
 import { check, done } from './harness.mjs';
+import { aggregateFireLines } from '../src/module/rules/fire-lines.mjs';
 import { assignTargets, chooseWeapon, isEnemy, planGroups, turnEntries } from '../src/module/rules/npc-groups.mjs';
 
 const npc = (id, actorId, extra = {}) => ({ id, actorId, hasPlayerOwner: false, actor: { type: 'npc' }, groupId: null, ...extra });
@@ -110,5 +111,9 @@ check('the group modifier is labelled and counted among the roll modifiers', [rd
 check('isEnemy: a friendly group targets hostiles only, a hostile group targets the players\' side',
     [isEnemy(1, { disposition: -1 }), isEnemy(1, { disposition: 1 }), isEnemy(1, { disposition: -1, hasPlayerOwner: true }), isEnemy(-1, { disposition: 1 }), isEnemy(-1, { disposition: -1 }), isEnemy(-1, { disposition: 0, hasPlayerOwner: true })],
     [true, false, false, true, false, true]);
+
+check('aggregateFireLines: one arrow per shooter-target pair with a count',
+    aggregateFireLines([{ from: 'm', to: 'a' }, { from: 'm', to: 'a' }, { from: 'm', to: 'b' }, { from: 'x', to: 'a' }]),
+    [{ from: 'm', to: 'a', count: 2 }, { from: 'm', to: 'b', count: 1 }, { from: 'x', to: 'a', count: 1 }]);
 
 done();
