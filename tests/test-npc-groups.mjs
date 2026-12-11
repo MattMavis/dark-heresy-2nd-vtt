@@ -1,6 +1,6 @@
 // NPC combat groups: planning, turn entries, per-member turn automation, target assignment.
 import { check, done } from './harness.mjs';
-import { assignTargets, chooseWeapon, planGroups, turnEntries } from '../src/module/rules/npc-groups.mjs';
+import { assignTargets, chooseWeapon, isEnemy, planGroups, turnEntries } from '../src/module/rules/npc-groups.mjs';
 
 const npc = (id, actorId, extra = {}) => ({ id, actorId, hasPlayerOwner: false, actor: { type: 'npc' }, groupId: null, ...extra });
 const pc = (id) => ({ id, actorId: 'pc' + id, hasPlayerOwner: true, actor: { type: 'acolyte' }, groupId: null });
@@ -107,4 +107,8 @@ const { WeaponRollData } = await import('../src/module/rolls/roll-data.mjs');
 const rd = new WeaponRollData();
 rd.modifiers['group-attack'] = -10;
 check('the group modifier is labelled and counted among the roll modifiers', [rd.activeModifiers, rd.modifiersToRollData().formula.includes('@group-attack')], [{ 'Group attack': -10 }, true]);
+check('isEnemy: a friendly group targets hostiles only, a hostile group targets the players\' side',
+    [isEnemy(1, { disposition: -1 }), isEnemy(1, { disposition: 1 }), isEnemy(1, { disposition: -1, hasPlayerOwner: true }), isEnemy(-1, { disposition: 1 }), isEnemy(-1, { disposition: -1 }), isEnemy(-1, { disposition: 0, hasPlayerOwner: true })],
+    [true, false, false, true, false, true]);
+
 done();
