@@ -10,6 +10,13 @@ export const MORALE = {
     routedAtDof: 3,
 };
 
+/** Pinning test modifier for each suppressing action. */
+export const SUPPRESSION_MODIFIER = {
+    'Suppressing Fire - Semi': -10,
+    'Suppressing Fire - Full': -20,
+    Overwatch: 0,
+};
+
 const RANK = { master: 2, elite: 1 };
 const STATUS_RANK = { none: 0, pinned: 1, routed: 2 };
 

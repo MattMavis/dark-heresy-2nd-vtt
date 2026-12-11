@@ -1,6 +1,6 @@
 // Morale and promoted leaders.
 import { check, done } from './harness.mjs';
-import { escalate, halfAttackers, leaderOf, mergeOwed, moraleDue, moraleOutcome, moraleTarget, statusOf } from '../src/module/rules/morale.mjs';
+import { SUPPRESSION_MODIFIER, escalate, halfAttackers, leaderOf, mergeOwed, moraleDue, moraleOutcome, moraleTarget, statusOf } from '../src/module/rules/morale.mjs';
 import { applyMobHit } from '../src/module/rules/mob.mjs';
 
 const m = (type, extra = {}) => ({ type, ...extra });
@@ -22,6 +22,7 @@ check('outcomes by degrees of failure', [moraleOutcome(true, 0), moraleOutcome(f
 check('routed is never downgraded to pinned', [escalate('routed', 'pinned'), escalate('pinned', 'routed')], ['routed', 'routed']);
 check('status reads routed before pinned', statusOf(new Set(['pinned', 'routed'])), 'routed');
 check('pinned groups fire half, at least one', [halfAttackers(1), halfAttackers(5), halfAttackers(6)], [1, 2, 3]);
+check('suppressing fire pinning modifiers', [SUPPRESSION_MODIFIER['Suppressing Fire - Semi'], SUPPRESSION_MODIFIER['Suppressing Fire - Full'], SUPPRESSION_MODIFIER.Overwatch], [-10, -20, 0]);
 
 const body = (value, extra = {}) => ({ token: {}, wounds: { value, max: 10 }, ...extra });
 const noRoll = async () => 1;

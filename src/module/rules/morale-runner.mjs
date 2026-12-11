@@ -1,5 +1,5 @@
-import { escalate, leaderOf, mergeOwed, moraleDue, moraleOutcome, moraleTarget, statusOf } from './morale.mjs';
-import { mobFlag, memberActor, saveMembers } from './mob-token.mjs';
+import { SUPPRESSION_MODIFIER, escalate, leaderOf, mergeOwed, moraleDue, moraleOutcome, moraleTarget, statusOf } from './morale.mjs';
+import { mobFlag, mobTokenOf, memberActor, saveMembers } from './mob-token.mjs';
 import { getDegree, roll1d100 } from '../rolls/roll-helpers.mjs';
 
 const sys = () => game.system.id;
@@ -150,6 +150,25 @@ async function turnStart(combat) {
 export async function rally(subject) {
     const { success } = await runTest(subject, { label: 'Rally', modifier: -10 });
     if (success) await setStatus(subject.actors(), 'none');
+}
+
+/** A suppressing-fire Pinning test against a mob: failure pins it, whatever the degrees. */
+export async function suppressMob(token, action) {
+    const modifier = SUPPRESSION_MODIFIER[action];
+    if (modifier === undefined || !moraleOn() || !mobFlag(token)) return;
+    const combat = game.combats.find((c) => c.combatants.some((x) => x.tokenId === token.id));
+    const subject = subjectOf({ combat, token });
+    if (status(subject) !== 'none') return;
+    const { outcome } = await runTest(subject, { label: `Pinning test (${action})`, modifier, pinOnly: true });
+    await apply(subject, outcome);
+}
+
+/** Called after an attack resolves: a suppressing attack on a mob token makes the mob test, hit or miss. */
+export async function suppressOnAttack(rollData) {
+    const token = mobTokenOf(rollData.targetActor);
+    if (!token || SUPPRESSION_MODIFIER[rollData.action] === undefined) return;
+    if (game.user.isGM) return suppressMob(token, rollData.action);
+    (await import('../sockets.mjs')).requestMobSuppression(token.uuid, rollData.action);
 }
 
 export async function promoteGroupLeader(combat, combatant) {

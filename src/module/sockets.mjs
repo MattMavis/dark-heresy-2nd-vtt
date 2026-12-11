@@ -16,6 +16,7 @@
  */
 
 import { SYSTEM_ID } from './hooks-manager.mjs';
+import { suppressMob } from './rules/morale-runner.mjs';
 
 /*
  * Resolved on use, not at module load. sockets.mjs and hooks-manager.mjs import each
@@ -29,6 +30,7 @@ function channel() {
 
 const ACTIONS = {
     SPEND_SUBTLETY: 'spendSubtlety',
+    SUPPRESS_MOB: 'suppressMob',
 };
 
 /** Is there a GM connected who could act on a request? */
@@ -55,6 +57,13 @@ export function requestSubtletySpend(actorUuid, amount) {
         amount,
         requestedBy: game.user.id,
     });
+    return true;
+}
+
+/** Ask a GM to run the Pinning test for a mob hit by suppressing fire. */
+export function requestMobSuppression(tokenUuid, action) {
+    if (!gmIsAvailable()) return false;
+    game.socket.emit(channel(), { action: ACTIONS.SUPPRESS_MOB, tokenUuid, attackAction: action });
     return true;
 }
 
@@ -85,6 +94,11 @@ export function registerSocketHandlers() {
                 case ACTIONS.SPEND_SUBTLETY:
                     await applySubtletySpend(message);
                     break;
+                case ACTIONS.SUPPRESS_MOB: {
+                    const token = await fromUuid(message.tokenUuid);
+                    if (token) await suppressMob(token, message.attackAction);
+                    break;
+                }
                 default:
                     console.warn(`sockets: ignoring unknown action "${message?.action}"`);
             }

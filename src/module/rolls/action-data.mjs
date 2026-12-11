@@ -5,6 +5,7 @@ import { refundAmmo, useAmmo } from '../rules/ammo.mjs';
 import { DHBasicActionManager } from '../actions/basic-action-manager.mjs';
 import { SYSTEM_ID } from '../hooks-manager.mjs';
 import { DarkHeresySettings } from '../dark-heresy-settings.mjs';
+import { suppressOnAttack } from '../rules/morale-runner.mjs';
 
 export class ActionData {
     id = uuid();
@@ -348,6 +349,8 @@ export class ActionData {
 
         // Send to Chat
         await sendActionDataToChat(this);
+
+        await suppressOnAttack(this.rollData);
     }
 }
 
