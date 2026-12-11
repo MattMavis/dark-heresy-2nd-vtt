@@ -159,6 +159,35 @@ export class TargetedActionManager {
         await prepareWeaponRoll(weaponAttack);
     }
 
+    /**
+     * Roll a weapon attack with no prompt, through the same RollData/ActionData path the dialog uses.
+     * @returns {Promise<{ok: boolean, reason?: string, rollData: WeaponRollData}>}
+     */
+    async performAutoWeaponAttack({ actor, targetActor, distance = 0, weapon, action = 'Standard Attack', aim = 0, modifier = 0, speaker = null }) {
+        if (this._blockIfStunned(actor)) return { ok: false, reason: 'stunned' };
+        const attack = new WeaponActionData();
+        attack.speaker = speaker;
+        const data = attack.rollData;
+        data.weapons = [weapon];
+        data.sourceActor = actor;
+        data.targetActor = targetActor;
+        data.distance = distance;
+        data.initialize();
+        data.action = action;
+        await data.update();
+        if (data.action !== action) {
+            data.action = 'Standard Attack';
+            await data.update();
+        }
+        if (data.fireRate === 0) return { ok: false, reason: 'out of ammunition', rollData: data };
+        if (data.canAim) data.modifiers['aim'] = aim;
+        data.modifiers['group-attack'] = modifier;
+        await data.update();
+        await data.finalize();
+        await attack.performActionAndSendToChat();
+        return { ok: true, rollData: data };
+    }
+
     async performPsychicAttack(source = null, target = null, psychicPower = null) {
         game.dh.log('performPsychicAttack');
         const rollData = this.createSourceAndTargetData(source, target);

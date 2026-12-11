@@ -66,6 +66,10 @@ export function updateAvailableCombatActions(rollData) {
     }
 }
 
+export function attackActionNames() {
+    return allCombatActions().filter((a) => a.subtype.includes('Attack')).map((a) => a.name);
+}
+
 function allCombatActions() {
     return [
         {

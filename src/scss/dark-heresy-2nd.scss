@@ -85,3 +85,40 @@
         min-height: 0;
     }
 }
+
+// NPC combat groups in the combat tracker (combat-tracker.mjs)
+.combat-tracker {
+    .combat-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 6px;
+        border-bottom: 1px solid var(--color-border-dark-4, #333);
+        font-weight: bold;
+
+        &.active { outline: 1px solid var(--color-border-highlight, orange); background: rgb(255 140 0 / 15%); }
+        &.defeated { opacity: 0.5; }
+        .group-name { flex: 1; }
+        .group-attack { cursor: pointer; }
+        .group-initiative { width: 3em; text-align: center; }
+    }
+
+    .combatant.group-member {
+        margin-left: 18px;
+        .wounds { font-size: var(--font-size-12, 12px); margin-right: 6px; }
+    }
+}
+
+.combat-tracker .combat-group .token-initiative {
+    display: block;
+    flex: none;
+
+    .initiative-input {
+        width: 3em;
+        height: 1.8em;
+        text-align: center;
+        color: inherit;
+        background: rgb(0 0 0 / 35%);
+        border: 1px solid var(--color-border-dark-4, #555);
+    }
+}

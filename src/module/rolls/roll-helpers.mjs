@@ -56,6 +56,7 @@ export async function sendActionDataToChat(actionData) {
         content: html,
         style: CONST.CHAT_MESSAGE_STYLES.OTHER,
     };
+    if (actionData.speaker) chatData.speaker = actionData.speaker;
     if (actionData.rollData.roll) {
         chatData.roll = actionData.rollData.roll;
     }

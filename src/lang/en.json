@@ -2,8 +2,16 @@
     "DH": {
         "Settings": {
             "GroupNpcInitiative": {
-                "Name": "Group NPC Initiative",
-                "Hint": "Roll initiative once per group of NPCs (all tokens of the same NPC actor) instead of once each, as the Core Rulebook describes. Each NPC still takes its own turn."
+                "Name": "Group NPC Initiative and Turns",
+                "Hint": "NPC combat groups: tokens of the same NPC actor (2 or more) form a group that rolls initiative once, takes one shared turn per round, and can attack together from the combat tracker. Turn off for stock combat, with no groups."
+            },
+            "GroupFocusModifier": {
+                "Name": "Group Focus Attack Modifier",
+                "Hint": "Default modifier to every member's attack test when a group focuses fire on one target. The GM can change it per attack."
+            },
+            "GroupSplitModifier": {
+                "Name": "Group Split Attack Modifier",
+                "Hint": "Default modifier to every member's attack test when a group splits fire across several targets. The GM can change it per attack."
             }
         }
     },
