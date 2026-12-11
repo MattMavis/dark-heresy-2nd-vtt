@@ -1,4 +1,5 @@
 import { collectiveName } from './group-names.mjs';
+import { moveState, mobLeaderIndex, ensureState, noteLoss, setStatus, status, subjectOf } from './morale-runner.mjs';
 import { MOB_FLAG, applyMobHit, freeCells, hitModifierForSize, poolOf, restoreToken, shouldBreak, sizeForCount, soakedDamage, writeBackItem } from './mob.mjs';
 
 const sys = () => game.system.id;
@@ -20,7 +21,9 @@ export async function formMob(combat, group) {
     const members = living.map((m) => ({
         token: m.token.toObject(),
         wounds: { value: m.actor.system.wounds.value, max: m.actor.system.wounds.max },
+        ...(m.flags?.[sys()]?.leader ? { leader: true } : {}),
     }));
+    const prior = status(subjectOf({ combat, group }));
     const n = members.length;
     const size = sizeForCount(n);
     const mean = (k) => living.reduce((a, m) => a + m.token[k] + (m.token[k === 'x' ? 'width' : 'height'] * gs) / 2, 0) / n;
@@ -38,11 +41,13 @@ export async function formMob(combat, group) {
         flags: { [sys()]: { [MOB_FLAG]: { name: group.name, members } } },
     });
     const [mob] = await scene.createEmbeddedDocuments('Token', [data]);
-    await combat.createEmbeddedDocuments('Combatant', [{
+    const [made] = await combat.createEmbeddedDocuments('Combatant', [{
         tokenId: mob.id, sceneId: scene.id, actorId: mob.actorId,
         ...(Number.isFinite(group.initiative) ? { initiative: group.initiative } : {}),
         flags: { [sys()]: { group: 'none' } },
     }]);
+    await moveState(combat, group.id, made.id);
+    await setStatus([mob.actor], prior);
     await combat.deleteEmbeddedDocuments('Combatant', living.map((m) => m.id));
     await scene.deleteEmbeddedDocuments('Token', living.map((m) => m.token.id));
 }
@@ -59,6 +64,7 @@ export async function breakMob(tokenDoc) {
         for (let i = 0; i < t.width; i++) for (let j = 0; j < t.height; j++) covered.push([Math.round(t.x / gs) + i, Math.round(t.y / gs) + j]);
         return covered;
     });
+    const prior = status(subjectOf({ combat, token: tokenDoc }));
     const cells = freeCells(rect, flag.members.length, occupied);
     const data = flag.members.slice(0, cells.length).map((m, i) => restoreToken(m, cells[i][0] * gs, cells[i][1] * gs));
     const created = await scene.createEmbeddedDocuments('Token', data);
@@ -73,11 +79,14 @@ export async function breakMob(tokenDoc) {
             }]);
             groupId = group.id;
         }
-        await combat.createEmbeddedDocuments('Combatant', created.map((t) => ({
+        await combat.createEmbeddedDocuments('Combatant', created.map((t, i) => ({
             tokenId: t.id, sceneId: scene.id, actorId: t.actorId, ...init,
-            ...(groupId ? { group: groupId, flags: { [sys()]: { group: groupId } } } : {}),
+            flags: { [sys()]: { ...(groupId ? { group: groupId } : {}), ...(flag.members[i].leader ? { leader: true } : {}) } },
+            ...(groupId ? { group: groupId } : {}),
         })));
+        if (groupId && combatant) await moveState(combat, combatant.id, groupId, created[flag.members.findIndex((m) => m.leader)]?.id ?? null);
     }
+    await setStatus(created.map((t) => t.actor).filter(Boolean), prior);
     if (combatant) await combat.deleteEmbeddedDocuments('Combatant', [combatant.id]);
     await scene.deleteEmbeddedDocuments('Token', [tokenDoc.id]);
 }
@@ -160,11 +169,16 @@ export async function applyMobDamage(tokenDoc, hit, specials) {
         await roll.evaluate();
         return roll.total;
     };
-    const { members, killed, label } = await applyMobHit(flag.members, damageFor, specials, rollSpread);
+    const combat = game.combats.find((c) => c.combatants.some((x) => x.tokenId === tokenDoc.id));
+    if (combat) await ensureState(combat, subjectOf({ combat, token: tokenDoc }));
+    const leader = mobLeaderIndex(flag.members);
+    const { members, killed, label, leaderKilled } = await applyMobHit(flag.members, damageFor, specials, rollSpread, { leader, direct: !!hit.direct });
+    const note = leaderKilled ? ', the leader is among them' : hit.direct && leader >= 0 ? ', aimed at the leader' : '';
     await ChatMessage.implementation.create({
-        content: `<p>Mob: ${killed} ${killed === 1 ? 'body' : 'bodies'} killed${label ? ` (${foundry.utils.escapeHTML(label)})` : ''}, ${members.length} left</p>`,
+        content: `<p>Mob: ${killed} ${killed === 1 ? 'body' : 'bodies'} killed${label ? ` (${foundry.utils.escapeHTML(label)})` : ''}${note}, ${members.length} left</p>`,
         speaker: { alias: tokenDoc.name },
     });
+    if (combat) await noteLoss(combat, subjectOf({ combat, token: tokenDoc, mobMembers: members }), { leaderKilled });
     await syncMob(tokenDoc, members);
 }
 

@@ -5,6 +5,8 @@ import { aimModifiers } from './aim.mjs';
 import { assignTargets, chooseWeapon, isEnemy } from './npc-groups.mjs';
 import { memberActor, mobFlag, saveMembers, writeBackWeapon } from './mob-token.mjs';
 import { DarkHeresySettings } from '../dark-heresy-settings.mjs';
+import { halfAttackers } from './morale.mjs';
+import { status, subjectOf } from './morale-runner.mjs';
 
 const esc = (s) => foundry.utils.escapeHTML(String(s));
 
@@ -95,6 +97,7 @@ export async function runGroupAttack(combat, rep, mode, settings, attackers = bu
     const group = rep.group;
     const title = mob?.name ?? group?.name ?? rep.name;
     const members = attackers;
+    const pinned = status(subjectOf({ combat, group, token: mob ? rep.token : null })) === 'pinned';
     const lines = [];
     const skip = (m, reason) => lines.push(`${esc(m.name)} → skipped (${esc(reason)})`);
 
@@ -124,8 +127,10 @@ export async function runGroupAttack(combat, rep, mode, settings, attackers = bu
 
     const plan = await assignTargets(members.filter((m) => m.actor), targets, check, mode);
     for (const m of members.filter((x) => !x.actor)) skip(m, 'no actor');
+    const firing = pinned ? new Set(plan.filter((p) => p.weapon).slice(0, halfAttackers(members.length)).map((p) => p.member.id)) : null;
     for (const p of plan) {
         if (!p.weapon) { skip(p.member, p.reason); continue; }
+        if (firing && !firing.has(p.member.id)) continue;
         try {
             const r = await DHTargetedActionManager.performAutoWeaponAttack({
                 actor: p.member.actor, targetActor: p.target.actor, distance: p.distance, weapon: p.weapon.item,
@@ -145,7 +150,7 @@ export async function runGroupAttack(combat, rep, mode, settings, attackers = bu
     const mod = settings.modifier ? ` | Group modifier ${settings.modifier > 0 ? '+' : ''}${settings.modifier}` : '';
     await ChatMessage.implementation.create({
         content: `<div class="dh-group-attack"><h3>${esc(title)}: ${mode === 'focus' ? 'Focus' : 'Split'} Attack</h3>`
-            + `<p>${esc(settings.action)}, aim +${settings.aim}${mod}</p><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul></div>`,
+            + `<p>${esc(settings.action)}, aim +${settings.aim}${mod}${pinned ? ` | Pinned: half the members fire (${firing.size} of ${members.length})` : ''}</p><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul></div>`,
         whisper: ChatMessage.getWhisperRecipients('GM').map((u) => u.id),
     });
 }

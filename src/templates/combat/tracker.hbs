@@ -2,7 +2,7 @@
     {{#each turns}}
     {{#if isGroup}}
     <li class="combat-group {{ css }}" {{#if isMob}}data-mob-id{{else}}data-group-id{{/if}}="{{ id }}">
-        <span class="group-name">{{ name }} ({{ count }})</span>
+        <span class="group-name">{{#if leaderName}}<i class="fa-solid fa-crown" data-tooltip="Leader: {{ leaderName }}"></i> {{/if}}{{ name }} ({{ count }}){{#if moraleStatus}} <span class="morale-status">{{ moraleStatus }}</span>{{/if}}</span>
         {{#if @root.user.isGM}}
         <button type="button" class="group-attack icon fa-solid fa-crosshairs" data-action="groupAttackFocus" data-tooltip="Focus attack (one targeted token)" aria-label="Focus attack"></button>
         <button type="button" class="group-attack icon fa-solid fa-arrows-split-up-and-left" data-action="groupAttackSplit" data-tooltip="Split attack (spread across enemies)" aria-label="Split attack"></button>
@@ -17,7 +17,7 @@
     <li class="combatant {{ css }}" data-combatant-id="{{ id }}" data-action="activateCombatant">
         <img class="token-image" src="{{ img }}" alt="{{ name }}" loading="lazy">
         <div class="token-name">
-            <strong class="name">{{ name }}</strong>
+            <strong class="name">{{#if isLeader}}<i class="fa-solid fa-crown"></i> {{/if}}{{ name }}{{#if isLeader}} (Leader){{/if}}</strong>
             <div class="combatant-controls">
                 {{#if @root.user.isGM}}
                 <button type="button" class="inline-control combatant-control icon fa-solid fa-eye-slash {{#if hidden}}active{{/if}}"

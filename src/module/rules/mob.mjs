@@ -49,14 +49,16 @@ export async function bodiesHit(specials, living, rollSpread) {
 
 /**
  * Apply one hit. `damageFor` is post-soak damage, or a function giving it per member (each body soaks with its own armour). Each touched body takes its damage; whatever exceeds its wounds is lost,
- * so a single body dies at most once per hit. Returns the survivors.
+ * so a single body dies at most once per hit. The leader (`leader` index) is touched last, or first when the hit is `direct`. Returns the survivors.
  */
-export async function applyMobHit(members, damageFor, specials, rollSpread) {
+export async function applyMobHit(members, damageFor, specials, rollSpread, { leader = -1, direct = false } = {}) {
     const { count, label } = await bodiesHit(specials, members.length, rollSpread);
     const next = members.map((m) => ({ ...m, wounds: { ...m.wounds } }));
-    for (const m of next.slice(0, count)) m.wounds.value -= Math.max(0, typeof damageFor === 'function' ? damageFor(m) : damageFor);
+    const rest = next.map((m, i) => i).filter((i) => i !== leader);
+    const order = leader < 0 ? rest : direct ? [leader, ...rest] : [...rest, leader];
+    for (const i of order.slice(0, count)) next[i].wounds.value -= Math.max(0, typeof damageFor === 'function' ? damageFor(next[i]) : damageFor);
     const survivors = next.filter((m) => m.wounds.value > 0);
-    return { members: survivors, killed: next.length - survivors.length, label };
+    return { members: survivors, killed: next.length - survivors.length, label, leaderKilled: leader >= 0 && next[leader].wounds.value <= 0 };
 }
 
 /** Damage after armour (reduced by penetration) and Toughness Bonus, as AssignDamageData does it. */
