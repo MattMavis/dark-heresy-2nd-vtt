@@ -35,6 +35,7 @@
                     <span>{{this.criticalDamageTaken}}</span>
                     <span>Critical Damage</span>
                 </div>
+                {{#if this.troopVerdict}}<div class="dh-roll__label"><strong>{{this.troopVerdict.text}}</strong></div>{{/if}}
                 <div class="dh-roll__label">{{{this.criticalEffect.text}}}</div>
                 {{#with this.resolvedCriticalEffect}}
                     <div class='dh-roll__controls-1'>

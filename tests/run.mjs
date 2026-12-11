@@ -34,6 +34,7 @@ const FILES = [
     'test-group-initiative.mjs',
     'test-npc-groups.mjs',
     'test-mob.mjs',
+    'test-morale.mjs',
     'test-wiki-generator.mjs',
 ];
 

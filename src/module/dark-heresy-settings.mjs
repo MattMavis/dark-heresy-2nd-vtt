@@ -12,6 +12,9 @@ export class DarkHeresySettings {
         groupNpcInitiative: 'groupNpcInitiative',
         groupFocusModifier: 'groupFocusModifier',
         groupSplitModifier: 'groupSplitModifier',
+        moraleEnabled: 'moraleEnabled',
+        moraleLossPercent: 'moraleLossPercent',
+        troopCritLevel: 'troopCritLevel',
 
     }
 
@@ -84,6 +87,17 @@ export class DarkHeresySettings {
                 restricted: true,
                 default: def,
                 type: Number,
+            });
+        }
+        for (const [key, def, type] of [['moraleEnabled', true, Boolean], ['moraleLossPercent', 25, Number], ['troopCritLevel', 5, Number]]) {
+            game.settings.register(SYSTEM_ID, DarkHeresySettings.SETTINGS[key], {
+                name: `DH.Settings.${key[0].toUpperCase()}${key.slice(1)}.Name`,
+                hint: `DH.Settings.${key[0].toUpperCase()}${key.slice(1)}.Hint`,
+                scope: 'world',
+                config: true,
+                restricted: true,
+                default: def,
+                type,
             });
         }
     }

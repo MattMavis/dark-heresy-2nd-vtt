@@ -65,6 +65,12 @@
                         {{selectOptions locations selected=this.hit.location}}
                     </select>
                 </div>
+                {{#if hasMobLeader}}
+                <div class="dh-field__wrapper">
+                    <span class="dh-field__span" data-tooltip="A called shot: the attacker should have taken -20 to hit">Direct at Leader (called shot, -20)</span>
+                    <input class="dh-field__input" type="checkbox" name="directAtLeader" {{checked directAtLeader}} />
+                </div>
+                {{/if}}
                 <div class="dh-field__wrapper">
                     <span class="dh-field__span">Location Armour</span>
                     <input class="dh-field__input" type="number" data-dtype="Number" name="armour" value="{{this.armour}}" />

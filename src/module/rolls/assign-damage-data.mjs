@@ -1,7 +1,9 @@
 import { hitDropdown } from '../rules/hit-locations.mjs';
 import { getCriticalDamage, resolveCriticalEffects } from '../rules/critical-damage.mjs';
 import { damageTypeDropdown } from '../rules/damage-type.mjs';
-import { applyMobDamage, mobTokenOf } from '../rules/mob-token.mjs';
+import { applyMobDamage, mobFlag, mobTokenOf } from '../rules/mob-token.mjs';
+import { mobLeaderIndex } from '../rules/morale-runner.mjs';
+import { troopCrit } from '../rules/morale.mjs';
 
 export class AssignDamageData {
     locations = hitDropdown();
@@ -9,6 +11,8 @@ export class AssignDamageData {
     hit;
     damageType = damageTypeDropdown();
     ignoreArmour = false;
+    directAtLeader = false;
+    hasMobLeader = false;
 
     armour = 0;
     tb = 0;
@@ -23,6 +27,7 @@ export class AssignDamageData {
     criticalAmount = null;
     criticalEffect = null;
     resolvedCriticalEffect = null;
+    troopVerdict = null;
 
     constructor(actor, hit) {
         this.actor = actor;
@@ -32,6 +37,8 @@ export class AssignDamageData {
     async update() {
         this.armour = 0;
         this.tb = 0;
+        const mob = mobTokenOf(this.actor);
+        this.hasMobLeader = !!mob && mobLeaderIndex(mobFlag(mob).members) >= 0;
         const location = this.hit?.location;
         if(location) {
             for(const [name, locationArmour] of Object.entries(this.actor.system.armour)) {
@@ -62,7 +69,7 @@ export class AssignDamageData {
         // A mob takes the soaked damage on its front bodies; no wounds pool, criticals or fatigue apply.
         this.mobToken = mobTokenOf(this.actor);
         if (this.mobToken) {
-            this.mobHit = { total: totalDamage, penetration: totalPenetration, location: this.hit.location, ignoreArmour: this.ignoreArmour };
+            this.mobHit = { total: totalDamage, penetration: totalPenetration, location: this.hit.location, ignoreArmour: this.ignoreArmour, direct: this.directAtLeader && this.hasMobLeader };
             this.damageTaken = Math.max(0, reducedDamage);
             this.hasDamage = this.damageTaken > 0;
             return;
@@ -101,6 +108,10 @@ export class AssignDamageData {
             if (this.criticalEffect) {
                 this.resolvedCriticalEffect = await resolveCriticalEffects(this.criticalEffect.effects);
             }
+            this.troopVerdict = troopCrit({
+                actorType: this.actor.type, npcType: this.actor.system.type, isMob: false,
+                critical: this.criticalAmount, threshold: game.settings.get(game.system.id, 'troopCritLevel'),
+            });
         }
 
         if(this.hit.totalFatigue > 0) {
@@ -110,6 +121,15 @@ export class AssignDamageData {
 
         if(this.damageTaken > 0){
             this.hasDamage = true;
+        }
+    }
+
+    async markSlain() {
+        await this.actor.toggleStatusEffect(CONFIG.specialStatusEffects.DEFEATED, { overlay: true, active: true });
+        const token = this.actor.token;
+        for (const combat of game.combats) {
+            const slain = combat.combatants.filter((c) => (token ? c.tokenId === token.id : c.actorId === this.actor.id) && !c.isDefeated);
+            if (slain.length) await combat.updateEmbeddedDocuments('Combatant', slain.map((c) => ({ _id: c.id, defeated: true })));
         }
     }
 
@@ -131,6 +151,7 @@ export class AssignDamageData {
             }
         });
         game.dh.log('performActionAndSendToChat', this)
+        if (this.troopVerdict?.slain) await this.markSlain();
 
         const html = await foundry.applications.handlebars.renderTemplate('systems/dark-heresy-2nd/templates/chat/assign-damage-chat.hbs', this);
         let chatData = {
