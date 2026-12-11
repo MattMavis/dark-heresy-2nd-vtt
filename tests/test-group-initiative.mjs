@@ -9,7 +9,7 @@ const messages = [];
 globalThis.Combat = class { async rollInitiative(ids) { calls.push([].concat(ids)); return this; } };
 globalThis.foundry = { utils: { mergeObject: (a, b) => ({ ...a, ...b }) } };
 globalThis.ChatMessage = { getSpeaker: () => ({}), implementation: { create: async (m) => messages.push(...m) } };
-globalThis.game = { system: { id: 'dh' }, settings: { get: (ns, key) => (key === 'groupNpcInitiative' ? setting : 'publicroll') } };
+globalThis.game = { system: { id: 'dh' }, settings: { settings: new Map([['core.rollMode', {}]]), get: (ns, key) => (key === 'groupNpcInitiative' ? setting : 'publicroll') } };
 const { DarkHeresyCombat } = await import('../src/module/documents/combat.mjs');
 
 const mk = (id, actorId, { type = 'npc', player = false, initiative = null } = {}) => ({

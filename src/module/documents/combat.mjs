@@ -21,7 +21,9 @@ export class DarkHeresyCombat extends Combat {
         const updates = [];
         const messages = [];
         const { messageOptions = {}, formula = null } = options;
-        const mode = options.messageMode ?? game.settings.get('core', 'messageMode') ?? game.settings.get('core', 'rollMode');
+        // settings.get throws on an unregistered key, and which core key exists differs by Foundry version.
+        const core = (k) => (game.settings.settings.has(`core.${k}`) ? game.settings.get('core', k) : undefined);
+        const mode = options.messageMode ?? core('messageMode') ?? core('rollMode');
         for (const [actorId, members] of groups) {
             const existing = this.combatants.find(
                 (c) => c.actorId === actorId && isGroupable(c) && c.initiative !== null && !ids.includes(c.id),
