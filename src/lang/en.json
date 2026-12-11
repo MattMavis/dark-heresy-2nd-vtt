@@ -20,6 +20,10 @@
             "MoraleLossPercent": {
                 "Name": "Morale Loss Threshold (%)",
                 "Hint": "Percentage of a group's round-start bodies that must be lost to owe a morale test. Each further full step adds -10 to the test."
+            },
+            "TroopCritLevel": {
+                "Name": "Troop Lethal Critical Level",
+                "Hint": "A Troop NPC (not a mob, not Elite or Master) that takes critical damage of this level or more is slain. 0 disables."
             }
         }
     },

@@ -3,6 +3,7 @@ import { getCriticalDamage, resolveCriticalEffects } from '../rules/critical-dam
 import { damageTypeDropdown } from '../rules/damage-type.mjs';
 import { applyMobDamage, mobFlag, mobTokenOf } from '../rules/mob-token.mjs';
 import { mobLeaderIndex } from '../rules/morale-runner.mjs';
+import { troopCrit } from '../rules/morale.mjs';
 
 export class AssignDamageData {
     locations = hitDropdown();
@@ -26,6 +27,7 @@ export class AssignDamageData {
     criticalAmount = null;
     criticalEffect = null;
     resolvedCriticalEffect = null;
+    troopVerdict = null;
 
     constructor(actor, hit) {
         this.actor = actor;
@@ -106,6 +108,10 @@ export class AssignDamageData {
             if (this.criticalEffect) {
                 this.resolvedCriticalEffect = await resolveCriticalEffects(this.criticalEffect.effects);
             }
+            this.troopVerdict = troopCrit({
+                actorType: this.actor.type, npcType: this.actor.system.type, isMob: false,
+                critical: this.criticalAmount, threshold: game.settings.get(game.system.id, 'troopCritLevel'),
+            });
         }
 
         if(this.hit.totalFatigue > 0) {
@@ -115,6 +121,15 @@ export class AssignDamageData {
 
         if(this.damageTaken > 0){
             this.hasDamage = true;
+        }
+    }
+
+    async markSlain() {
+        await this.actor.toggleStatusEffect(CONFIG.specialStatusEffects.DEFEATED, { overlay: true, active: true });
+        const token = this.actor.token;
+        for (const combat of game.combats) {
+            const slain = combat.combatants.filter((c) => (token ? c.tokenId === token.id : c.actorId === this.actor.id) && !c.isDefeated);
+            if (slain.length) await combat.updateEmbeddedDocuments('Combatant', slain.map((c) => ({ _id: c.id, defeated: true })));
         }
     }
 
@@ -136,6 +151,7 @@ export class AssignDamageData {
             }
         });
         game.dh.log('performActionAndSendToChat', this)
+        if (this.troopVerdict?.slain) await this.markSlain();
 
         const html = await foundry.applications.handlebars.renderTemplate('systems/dark-heresy-2nd/templates/chat/assign-damage-chat.hbs', this);
         let chatData = {

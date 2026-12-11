@@ -62,4 +62,12 @@ export const escalate = (current, next) => (STATUS_RANK[next] > STATUS_RANK[curr
 
 export const statusOf = (statuses) => (statuses.has('routed') ? 'routed' : statuses.has('pinned') ? 'pinned' : 'none');
 
+/** Troop critical rule: null when it does not apply, else whether the Troop is slain and the line to show. */
+export function troopCrit({ actorType, npcType, isMob, critical, threshold }) {
+    if (!threshold || isMob || !['npc', 'xenos'].includes(actorType) || npcType !== 'troop' || !(critical > 0)) return null;
+    return critical >= threshold
+        ? { slain: true, text: `Troop slain: critical ${critical} >= ${threshold}` }
+        : { slain: false, text: `Troop survives (critical ${critical} < ${threshold})` };
+}
+
 export const halfAttackers = (n) => Math.max(1, Math.floor(n / 2));
