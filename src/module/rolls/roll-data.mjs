@@ -9,7 +9,9 @@ import { hitDropdown } from '../rules/hit-locations.mjs';
 import { DarkHeresy } from '../rules/config.mjs';
 import { sortRows } from '../rules/table-sort.mjs';
 
-const MODIFIER_LABELS = { 'group-attack': 'Group attack' };
+import { mobHitModifier } from '../rules/mob-token.mjs';
+
+const MODIFIER_LABELS = { 'group-attack': 'Group attack', 'mob-size': 'Mob size' };
 
 export class RollData {
     difficulties = rollDifficulties();
@@ -331,6 +333,9 @@ export class WeaponRollData extends RollData {
                 ui.notifications.warn('Target size is not a number. Unexpected error.');
             }
         }
+
+        const mobSize = mobHitModifier(this.targetActor);
+        if (mobSize) this.modifiers['mob-size'] = mobSize;
 
         // Stunned target: +20 to hit, melee and ranged alike. Doesn't change after
         // initial targeting, same as target-size above.

@@ -20,13 +20,14 @@ const make = (items) => {
     const c = new DarkHeresyCombat();
     c.combatants = Object.assign(new Map(items.map((x) => [x.id, x])), { find: (f) => items.find(f) });
     c.updateEmbeddedDocuments = async (kind, u) => {
-        if (kind === 'CombatantGroup') { for (const x of u) groupInit.set(x._id, x.initiative); return; }
+        if (kind === 'CombatantGroup') { for (const x of u) { groupInit.set(x._id, x.initiative); groupKeys.push(...Object.keys(x)); } return; }
         for (const x of u) c.combatants.get(x._id).initiative = x.initiative;
     };
     return c;
 };
 const groupInit = new Map();
-const reset = () => { calls.length = 0; messages.length = 0; rolls = 0; setting = true; groupInit.clear(); };
+const groupKeys = [];
+const reset = () => { calls.length = 0; messages.length = 0; rolls = 0; setting = true; groupInit.clear(); groupKeys.length = 0; };
 
 reset();
 let list = [mk('a', 'g'), mk('b', 'g'), mk('c', 'h')];
@@ -50,6 +51,7 @@ reset();
     list = [mk('a', 'g'), mk('b', 'h')];
     list.forEach((c) => { c.group = g; g.members.add(c); });
     await make(list).rollInitiative(['a']);
+    check('rolling initiative leaves the group name alone', [...new Set(groupKeys)].sort(), ['_id', 'initiative']);
     check('a manual group of different actors shares one roll and stores it on the group', [list.map((c) => c.initiative), groupInit.get('G1'), messages.length], [[11, 11], 11, 1]);
 }
 

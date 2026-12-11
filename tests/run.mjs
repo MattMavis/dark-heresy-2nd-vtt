@@ -33,6 +33,7 @@ const FILES = [
     'test-table-sort.mjs',
     'test-group-initiative.mjs',
     'test-npc-groups.mjs',
+    'test-mob.mjs',
     'test-wiki-generator.mjs',
 ];
 

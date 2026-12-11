@@ -1,5 +1,6 @@
 import { refundAmmo } from '../rules/ammo.mjs';
 import { updateActionDataChat, uuid } from '../rolls/roll-helpers.mjs';
+import { parseSpecials } from '../rules/mob.mjs';
 import { AssignDamageData } from '../rolls/assign-damage-data.mjs';
 import { prepareAssignDamageRoll } from '../prompts/assign-damage-prompt.mjs';
 import { DHTargetedActionManager } from './targeted-action-manager.mjs';
@@ -309,6 +310,7 @@ export class BasicActionManager {
         hitData.totalPenetration = totalPenetration;
         hitData.totalFatigue = totalFatigue;
         hitData.damageType = damageType;
+        hitData.attackSpecials = parseSpecials(dataset.specials);
 
         const targetUuid = dataset.targetUuid;
 

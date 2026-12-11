@@ -1,8 +1,8 @@
 <ol class="combat-tracker plain">
     {{#each turns}}
     {{#if isGroup}}
-    <li class="combat-group {{ css }}" data-group-id="{{ id }}">
-        <span class="group-name">{{ name }} ×{{ count }}</span>
+    <li class="combat-group {{ css }}" {{#if isMob}}data-mob-id{{else}}data-group-id{{/if}}="{{ id }}">
+        <span class="group-name">{{ name }} ({{ count }})</span>
         {{#if @root.user.isGM}}
         <button type="button" class="group-attack icon fa-solid fa-crosshairs" data-action="groupAttackFocus" data-tooltip="Focus attack (one targeted token)" aria-label="Focus attack"></button>
         <button type="button" class="group-attack icon fa-solid fa-arrows-split-up-and-left" data-action="groupAttackSplit" data-tooltip="Split attack (spread across enemies)" aria-label="Split attack"></button>

@@ -1,6 +1,7 @@
 import { hitDropdown } from '../rules/hit-locations.mjs';
 import { getCriticalDamage, resolveCriticalEffects } from '../rules/critical-damage.mjs';
 import { damageTypeDropdown } from '../rules/damage-type.mjs';
+import { applyMobDamage, mobTokenOf } from '../rules/mob-token.mjs';
 
 export class AssignDamageData {
     locations = hitDropdown();
@@ -58,6 +59,14 @@ export class AssignDamageData {
 
         const reduction = usableArmour + this.tb;
         const reducedDamage = totalDamage - reduction;
+        // A mob takes the soaked damage on its front bodies; no wounds pool, criticals or fatigue apply.
+        this.mobToken = mobTokenOf(this.actor);
+        if (this.mobToken) {
+            this.mobDamage = Math.max(0, reducedDamage);
+            this.damageTaken = this.mobDamage;
+            this.hasDamage = this.mobDamage > 0;
+            return;
+        }
         // We have damage to process
         if(reducedDamage > 0) {
             // No Wounds Available
@@ -105,6 +114,10 @@ export class AssignDamageData {
     }
 
     async performActionAndSendToChat() {
+        if (this.mobToken) {
+            if (!game.user.isGM) return ui.notifications.warn('Only the GM can assign damage to a mob.');
+            return applyMobDamage(this.mobToken, this.mobDamage, this.hit.attackSpecials ?? []);
+        }
         // Assign Damage
         this.actor = await this.actor.update({
             system: {

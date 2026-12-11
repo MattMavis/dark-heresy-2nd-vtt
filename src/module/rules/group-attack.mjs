@@ -3,6 +3,7 @@ import { WeaponActionData } from '../rolls/action-data.mjs';
 import { attackActionNames } from './combat-actions.mjs';
 import { aimModifiers } from './aim.mjs';
 import { assignTargets, chooseWeapon } from './npc-groups.mjs';
+import { mobFlag } from './mob-token.mjs';
 import { DarkHeresySettings } from '../dark-heresy-settings.mjs';
 
 const esc = (s) => foundry.utils.escapeHTML(String(s));
@@ -61,8 +62,13 @@ export async function promptGroupAttack(mode) {
 }
 
 export async function runGroupAttack(combat, rep, mode, settings) {
+    const mob = mobFlag(rep.token);
     const group = rep.group;
-    const members = [...(group?.members ?? [rep])].filter((m) => !m.isDefeated);
+    const title = mob?.name ?? group?.name ?? rep.name;
+    const asAttacker = (m) => ({ id: m.id, name: m.name, actor: m.actor, token: m.token?.object });
+    const members = mob
+        ? mob.members.map((_, i) => ({ id: `${rep.id}:${i}`, name: `Body ${i + 1}`, actor: rep.actor, token: rep.token?.object }))
+        : [...(group?.members ?? [rep])].filter((m) => !m.isDefeated).map(asAttacker);
     const lines = [];
     const skip = (m, reason) => lines.push(`${esc(m.name)} → skipped (${esc(reason)})`);
 
@@ -77,14 +83,16 @@ export async function runGroupAttack(combat, rep, mode, settings) {
     }
 
     const weaponCache = new Map();
-    const tokenOf = (m) => m.token?.object;
     const check = async (m, target) => {
-        const token = tokenOf(m);
+        const token = m.token;
         if (!token) return { ok: false, reason: 'no token on this scene' };
         if (!hasLineOfSight(token, target)) return { ok: false, reason: 'no line of sight' };
-        if (!weaponCache.has(m.id)) weaponCache.set(m.id, await memberWeapons(m.actor));
+        const key = m.actor.uuid;
+        if (!weaponCache.has(key)) weaponCache.set(key, await memberWeapons(m.actor));
+        const weapons = weaponCache.get(key).map((w) => ({ ...w, hasAmmo: !w.item.usesAmmo || Number(w.item.system.clip?.value) > 0 }));
         const distance = DHTargetedActionManager.tokenDistance(token, target);
-        const pick = chooseWeapon(weaponCache.get(m.id), distance, settings.preference);
+        const halfSizes = (token.document.width + target.document.width - 2) / 2 * canvas.grid.distance;
+        const pick = chooseWeapon(weapons, Math.max(0, distance - halfSizes), settings.preference);
         return pick.weapon ? { ok: true, distance, weapon: pick.weapon } : { ok: false, reason: pick.reason };
     };
 
@@ -107,7 +115,7 @@ export async function runGroupAttack(combat, rep, mode, settings) {
 
     const mod = settings.modifier ? ` | Group modifier ${settings.modifier > 0 ? '+' : ''}${settings.modifier}` : '';
     await ChatMessage.implementation.create({
-        content: `<div class="dh-group-attack"><h3>${esc(group?.name ?? rep.name)}: ${mode === 'focus' ? 'Focus' : 'Split'} Attack</h3>`
+        content: `<div class="dh-group-attack"><h3>${esc(title)}: ${mode === 'focus' ? 'Focus' : 'Split'} Attack</h3>`
             + `<p>${esc(settings.action)}, aim +${settings.aim}${mod}</p><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul></div>`,
         whisper: ChatMessage.getWhisperRecipients('GM').map((u) => u.id),
     });
