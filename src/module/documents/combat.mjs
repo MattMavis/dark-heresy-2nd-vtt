@@ -155,7 +155,8 @@ export class DarkHeresyCombat extends Combat {
             const docs = create.map((p) => {
                 const first = this.combatants.get(p.ids[0]);
                 const init = p.ids.map((id) => this.combatants.get(id).initiative).find((i) => Number.isFinite(i));
-                const data = { name: first.actor?.name ?? first.name, img: first.actor?.img ?? first.img, flags: { [game.system.id]: { auto: p.auto } } };
+                const base = game.actors?.get(first.actorId) ?? first.actor;
+                const data = { name: base?.name ?? first.name, img: base?.img ?? first.img, flags: { [game.system.id]: { auto: p.auto } } };
                 if (Number.isFinite(init)) data.initiative = init;
                 return data;
             });
