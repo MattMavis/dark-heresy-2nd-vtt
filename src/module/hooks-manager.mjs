@@ -39,6 +39,8 @@ import { DHTourMain } from './tours/main-tour.mjs';
 import { registerSocketHandlers } from './sockets.mjs';
 
 import * as documents from './documents/_module.mjs'
+import { registerGroupHooks } from './documents/combat.mjs';
+import { DarkHeresyCombatTracker } from './combat-tracker.mjs';
 
 export const SYSTEM_ID = 'dark-heresy-2nd';
 
@@ -95,6 +97,8 @@ Enable Debug with: game.dh.debug = true
 
         };
         CONFIG.Combat.documentClass = documents.DarkHeresyCombat;
+        CONFIG.ui.combat = DarkHeresyCombatTracker;
+        registerGroupHooks();
         CONFIG.Item.documentClass = DarkHeresyItem;
         CONFIG.ActiveEffect.documentClass = documents.DarkHeresyActiveEffect;
 

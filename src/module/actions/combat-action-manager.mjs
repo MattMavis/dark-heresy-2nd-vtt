@@ -29,11 +29,8 @@ export class CombatActionManager {
     }
 
     async processCombatActiveEffects(combat, data) {
-        const currentCombatant = combat.turns[data.turn];
-        game.dh.log('processCombatActiveEffects', currentCombatant);
-
-        if (currentCombatant) {
-            // Handle Actor Effects
+        for (const currentCombatant of combat.turnCombatants(data.turn)) {
+            game.dh.log('processCombatActiveEffects', currentCombatant);
             if(currentCombatant.actor && currentCombatant.actor.effects) {
                 for(const effect of currentCombatant.actor.effects.contents) {
                     // On Fire!
@@ -60,13 +57,13 @@ export class CombatActionManager {
      * system can detect reliably; the rest is left to the GM, as it was before any of this.
      */
     async processReloads(combat, data) {
-        const combatant = combat.turns?.[data.turn];
-        const actor = combatant?.actor;
-        if (!actor) return;
-
-        for (const item of actor.items) {
-            if (!item.isReloading) continue;
-            await reloadWeapon(item);
+        for (const combatant of combat.turnCombatants(data.turn)) {
+            const actor = combatant?.actor;
+            if (!actor) continue;
+            for (const item of actor.items) {
+                if (!item.isReloading) continue;
+                await reloadWeapon(item);
+            }
         }
     }
 
