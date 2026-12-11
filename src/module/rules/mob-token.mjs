@@ -43,6 +43,7 @@ export async function formMob(combat, group) {
         ...(Number.isFinite(group.initiative) ? { initiative: group.initiative } : {}),
         flags: { [sys()]: { group: 'none' } },
     }]);
+    await combat.deleteEmbeddedDocuments('Combatant', living.map((m) => m.id));
     await scene.deleteEmbeddedDocuments('Token', living.map((m) => m.token.id));
 }
 
@@ -68,6 +69,7 @@ export async function breakMob(tokenDoc) {
             ...(Number.isFinite(combatant?.initiative) ? { initiative: combatant.initiative } : {}),
         })));
     }
+    if (combatant) await combat.deleteEmbeddedDocuments('Combatant', [combatant.id]);
     await scene.deleteEmbeddedDocuments('Token', [tokenDoc.id]);
 }
 
