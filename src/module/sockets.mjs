@@ -17,6 +17,7 @@
 
 import { SYSTEM_ID } from './hooks-manager.mjs';
 import { suppressMob } from './rules/morale-runner.mjs';
+import { drawFireLines } from './rules/fire-lines.mjs';
 
 /*
  * Resolved on use, not at module load. sockets.mjs and hooks-manager.mjs import each
@@ -31,6 +32,7 @@ function channel() {
 const ACTIONS = {
     SPEND_SUBTLETY: 'spendSubtlety',
     SUPPRESS_MOB: 'suppressMob',
+    FIRE_LINES: 'fireLines',
 };
 
 /** Is there a GM connected who could act on a request? */
@@ -67,6 +69,11 @@ export function requestMobSuppression(tokenUuid, action) {
     return true;
 }
 
+/** Show group-attack arrows on every other client (the sender draws its own). */
+export function broadcastFireLines(sceneId, lines) {
+    game.socket.emit(channel(), { action: ACTIONS.FIRE_LINES, sceneId, lines });
+}
+
 /** Apply a Subtlety deduction. Runs on a GM's client only. */
 async function applySubtletySpend({ actorUuid, amount, requestedBy }) {
     const actor = await fromUuid(actorUuid);
@@ -86,6 +93,7 @@ async function applySubtletySpend({ actorUuid, amount, requestedBy }) {
 /** Wire up the listener. Called once, on ready. */
 export function registerSocketHandlers() {
     game.socket.on(channel(), async (message) => {
+        if (message?.action === ACTIONS.FIRE_LINES) return drawFireLines(message.sceneId, message.lines);
         // Only one client acts. Without this every connected GM would apply the same request.
         if (!game.user.isGM || game.user.id !== responsibleGM()?.id) return;
 
