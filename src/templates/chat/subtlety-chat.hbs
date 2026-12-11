@@ -1,0 +1,44 @@
+{{!--
+    Subtlety spend, whispered to GMs.
+
+    Separate from the requisition card because Subtlety is GM information -- the Warband Tracker
+    is not something players are meant to see. It cannot be a conditional block inside the public
+    card: that card is rendered once by whoever made the roll and stored as HTML, so an
+    `{{#if isGM}}` there would test the SENDER's role and show the same thing to everyone.
+--}}
+<div class="dh-wrapper">
+    <div class="dh-chat">
+        <div class="dh-roll">
+            <h1>{{actorName}}</h1>
+            <h2>Subtlety</h2>
+            <div class="dh-roll__divider"></div>
+
+            <div class="dh-roll__row dh-roll__row--number">
+                <div class="dh-roll__label">Requisition cost</div>
+                <div class="dh-roll__value">{{cost}}</div>
+            </div>
+
+            {{#if trackerName}}
+                <div class="dh-roll__row dh-roll__row--number">
+                    <div class="dh-roll__label">{{trackerName}}</div>
+                    <div class="dh-roll__value">{{before}} &rarr; {{after}}</div>
+                </div>
+            {{/if}}
+
+            {{#if pending}}
+                <div class="dh-roll__label">
+                    Requested by a player; applied by the GM client. The tracker above shows the
+                    expected result.
+                </div>
+            {{/if}}
+
+            {{#if failed}}
+                <div class="dh-roll__fail">
+                    <span>{{cost}}</span>
+                    <span>NOT Deducted</span>
+                </div>
+                <div class="dh-roll__label">{{failureReason}}</div>
+            {{/if}}
+        </div>
+    </div>
+</div>
