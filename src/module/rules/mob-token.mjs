@@ -1,5 +1,5 @@
 import { collectiveName } from './group-names.mjs';
-import { MOB_FLAG, applyMobHit, freeCells, hitModifierForSize, poolOf, restoreToken, shouldBreak, sizeForCount } from './mob.mjs';
+import { MOB_FLAG, applyMobHit, freeCells, hitModifierForSize, poolOf, restoreToken, shouldBreak, sizeForCount, soakedDamage, writeBackItem } from './mob.mjs';
 
 const sys = () => game.system.id;
 
@@ -14,7 +14,7 @@ const combatOf = (tokenDoc) => game.combats.find((c) => c.combatants.some((x) =>
 
 export async function formMob(combat, group) {
     const scene = combat.scene ?? canvas.scene;
-    const living = [...group.members].filter((m) => !m.isDefeated && m.token?.parent === scene);
+    const living = [...group.members].filter((m) => !m.isDefeated && m.token?.parent === scene).sort((a, b) => a.token.y - b.token.y || a.token.x - b.token.x);
     if (living.length < 2) return ui.notifications.warn('A mob needs at least two living members on this scene.');
     const gs = scene.grid.size;
     const members = living.map((m) => ({
@@ -63,10 +63,19 @@ export async function breakMob(tokenDoc) {
     const data = flag.members.slice(0, cells.length).map((m, i) => restoreToken(m, cells[i][0] * gs, cells[i][1] * gs));
     const created = await scene.createEmbeddedDocuments('Token', data);
     if (combat) {
+        const init = Number.isFinite(combatant?.initiative) ? { initiative: combatant.initiative } : {};
+        let groupId = null;
+        if (created.length >= 2) {
+            const actorIds = new Set(created.map((t) => t.actorId));
+            const [group] = await combat.createEmbeddedDocuments('CombatantGroup', [{
+                name: flag.name, img: tokenDoc.texture.src, ...init,
+                flags: { [sys()]: { auto: actorIds.size === 1 ? [...actorIds][0] : null } },
+            }]);
+            groupId = group.id;
+        }
         await combat.createEmbeddedDocuments('Combatant', created.map((t) => ({
-            tokenId: t.id, sceneId: scene.id, actorId: t.actorId,
-            flags: { [sys()]: { groupName: flag.name } },
-            ...(Number.isFinite(combatant?.initiative) ? { initiative: combatant.initiative } : {}),
+            tokenId: t.id, sceneId: scene.id, actorId: t.actorId, ...init,
+            ...(groupId ? { group: groupId, flags: { [sys()]: { group: groupId } } } : {}),
         })));
     }
     if (combatant) await combat.deleteEmbeddedDocuments('Combatant', [combatant.id]);
@@ -99,15 +108,59 @@ export async function syncMob(tokenDoc, members) {
     }
 }
 
-/** Apply one hit (post-soak damage) to the front of the mob and report it. */
-export async function applyMobDamage(tokenDoc, damage, specials) {
+const temps = new WeakMap();
+
+/** An in-memory actor for one mob member (world actor plus its snapshot delta). Updates stay in memory. */
+export function memberActor(member, scene) {
+    if (temps.has(member.token)) return temps.get(member.token);
+    let actor = null;
+    try {
+        const data = foundry.utils.deepClone(member.token);
+        actor = data.actorLink ? game.actors.get(data.actorId)?.clone() : new TokenDocument(data, { parent: scene }).actor;
+        if (actor) {
+            const local = (doc) => { doc.update = async (changes) => { doc.updateSource(changes); return doc; }; };
+            local(actor);
+            actor.items.forEach(local);
+        }
+    } catch (err) {
+        game.dh.warn('Could not build a mob member actor', err);
+        actor = null;
+    }
+    temps.set(member.token, actor);
+    return actor;
+}
+
+/** Copy a used weapon's current state back into the member's snapshot. */
+export function writeBackWeapon(member, weapon) {
+    writeBackItem(member, weapon.toObject());
+}
+
+export const saveMembers = (tokenDoc, members) =>
+    tokenDoc.update({ [`flags.${sys()}.${MOB_FLAG}.members`]: members });
+
+const armourAt = (actor, location) => {
+    const key = String(location ?? '').replace(/\s/g, '').toUpperCase();
+    for (const [name, a] of Object.entries(actor?.system?.armour ?? {})) {
+        if (name.toUpperCase() === key) return { armour: a.value ?? 0, tb: a.toughnessBonus ?? 0 };
+    }
+    return { armour: 0, tb: 0 };
+};
+
+/** Apply one hit to the front of the mob, each touched body soaking with its own armour and Toughness Bonus. */
+export async function applyMobDamage(tokenDoc, hit, specials) {
     const flag = mobFlag(tokenDoc);
+    const scene = tokenDoc.parent;
+    const damageFor = (member) => {
+        const actor = memberActor(member, scene) ?? tokenDoc.actor;
+        const { armour, tb } = armourAt(actor, hit.location);
+        return soakedDamage(hit.total, hit.penetration, armour, tb, hit.ignoreArmour);
+    };
     const rollSpread = async () => {
         const roll = new Roll('1d5');
         await roll.evaluate();
         return roll.total;
     };
-    const { members, killed, label } = await applyMobHit(flag.members, damage, specials, rollSpread);
+    const { members, killed, label } = await applyMobHit(flag.members, damageFor, specials, rollSpread);
     await ChatMessage.implementation.create({
         content: `<p>Mob: ${killed} ${killed === 1 ? 'body' : 'bodies'} killed${label ? ` (${foundry.utils.escapeHTML(label)})` : ''}, ${members.length} left</p>`,
         speaker: { alias: tokenDoc.name },

@@ -163,9 +163,10 @@ export class TargetedActionManager {
      * Roll a weapon attack with no prompt, through the same RollData/ActionData path the dialog uses.
      * @returns {Promise<{ok: boolean, reason?: string, rollData: WeaponRollData}>}
      */
-    async performAutoWeaponAttack({ actor, targetActor, distance = 0, weapon, action = 'Standard Attack', aim = 0, modifier = 0 }) {
+    async performAutoWeaponAttack({ actor, targetActor, distance = 0, weapon, action = 'Standard Attack', aim = 0, modifier = 0, speaker = null }) {
         if (this._blockIfStunned(actor)) return { ok: false, reason: 'stunned' };
         const attack = new WeaponActionData();
+        attack.speaker = speaker;
         const data = attack.rollData;
         data.weapons = [weapon];
         data.sourceActor = actor;

@@ -1,5 +1,5 @@
 import { groupsOn } from './documents/combat.mjs';
-import { promptGroupAttack, runGroupAttack } from './rules/group-attack.mjs';
+import { buildAttackers, promptGroupAttack, runGroupAttack, weaponNames } from './rules/group-attack.mjs';
 import { breakMob, formMob, mobFlag, renameMob, rerollMobName } from './rules/mob-token.mjs';
 import { collectiveName } from './rules/group-names.mjs';
 
@@ -12,8 +12,9 @@ const attackAction = (mode) =>
         const group = combat?.groups.get(row?.dataset.groupId);
         const lead = group ? ([...group.members].find((m) => !m.isDefeated) ?? [...group.members][0]) : combat?.combatants.get(row?.dataset.mobId);
         if (!lead || !game.user.isGM) return;
-        const settings = await promptGroupAttack(mode);
-        if (settings) await runGroupAttack(combat, lead, mode, settings);
+        const attackers = buildAttackers(lead);
+        const settings = await promptGroupAttack(mode, weaponNames(attackers));
+        if (settings) await runGroupAttack(combat, lead, mode, settings, attackers);
     };
 
 export class DarkHeresyCombatTracker extends CoreTracker {

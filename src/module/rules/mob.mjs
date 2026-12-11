@@ -48,15 +48,21 @@ export async function bodiesHit(specials, living, rollSpread) {
 }
 
 /**
- * Apply one hit of post-soak damage. Each touched body takes the full damage; whatever exceeds its wounds is lost,
+ * Apply one hit. `damageFor` is post-soak damage, or a function giving it per member (each body soaks with its own armour). Each touched body takes its damage; whatever exceeds its wounds is lost,
  * so a single body dies at most once per hit. Returns the survivors.
  */
-export async function applyMobHit(members, damage, specials, rollSpread) {
+export async function applyMobHit(members, damageFor, specials, rollSpread) {
     const { count, label } = await bodiesHit(specials, members.length, rollSpread);
     const next = members.map((m) => ({ ...m, wounds: { ...m.wounds } }));
-    if (damage > 0) for (const m of next.slice(0, count)) m.wounds.value -= damage;
+    for (const m of next.slice(0, count)) m.wounds.value -= Math.max(0, typeof damageFor === 'function' ? damageFor(m) : damageFor);
     const survivors = next.filter((m) => m.wounds.value > 0);
     return { members: survivors, killed: next.length - survivors.length, label };
+}
+
+/** Damage after armour (reduced by penetration) and Toughness Bonus, as AssignDamageData does it. */
+export function soakedDamage(total, penetration, armour, tb, ignoreArmour = false) {
+    const usable = ignoreArmour ? 0 : Math.max(0, armour - penetration);
+    return Math.max(0, total - usable - tb);
 }
 
 const setPath = (obj, path, value) => {
@@ -95,4 +101,13 @@ export function freeCells(rect, n, occupied, maxRing = 8) {
         for (const c of cells) if (out.length < n) { out.push(c); taken.add(`${c[0]},${c[1]}`); }
     }
     return out;
+}
+
+/** Write a weapon's current data into a member snapshot so ammo survives breaking the mob. */
+export function writeBackItem(member, itemData) {
+    member.token.delta ??= {};
+    const items = (member.token.delta.items ??= []);
+    const i = items.findIndex((x) => x._id === itemData._id);
+    if (i >= 0) items[i] = itemData;
+    else items.push(itemData);
 }

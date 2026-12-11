@@ -62,9 +62,9 @@ export class AssignDamageData {
         // A mob takes the soaked damage on its front bodies; no wounds pool, criticals or fatigue apply.
         this.mobToken = mobTokenOf(this.actor);
         if (this.mobToken) {
-            this.mobDamage = Math.max(0, reducedDamage);
-            this.damageTaken = this.mobDamage;
-            this.hasDamage = this.mobDamage > 0;
+            this.mobHit = { total: totalDamage, penetration: totalPenetration, location: this.hit.location, ignoreArmour: this.ignoreArmour };
+            this.damageTaken = Math.max(0, reducedDamage);
+            this.hasDamage = this.damageTaken > 0;
             return;
         }
         // We have damage to process
@@ -116,7 +116,7 @@ export class AssignDamageData {
     async performActionAndSendToChat() {
         if (this.mobToken) {
             if (!game.user.isGM) return ui.notifications.warn('Only the GM can assign damage to a mob.');
-            return applyMobDamage(this.mobToken, this.mobDamage, this.hit.attackSpecials ?? []);
+            return applyMobDamage(this.mobToken, this.mobHit, this.hit.attackSpecials ?? []);
         }
         // Assign Damage
         this.actor = await this.actor.update({

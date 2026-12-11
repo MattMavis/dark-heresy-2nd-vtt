@@ -3,7 +3,7 @@ import { WeaponActionData } from '../rolls/action-data.mjs';
 import { attackActionNames } from './combat-actions.mjs';
 import { aimModifiers } from './aim.mjs';
 import { assignTargets, chooseWeapon } from './npc-groups.mjs';
-import { mobFlag } from './mob-token.mjs';
+import { memberActor, mobFlag, saveMembers, writeBackWeapon } from './mob-token.mjs';
 import { DarkHeresySettings } from '../dark-heresy-settings.mjs';
 
 const esc = (s) => foundry.utils.escapeHTML(String(s));
@@ -29,11 +29,20 @@ async function maxRangeOf(actor, weapon) {
     return data.maxRange;
 }
 
+function averageDamage(weapon, actor) {
+    try {
+        const roll = new Roll(String(weapon.system.damage), actor.getRollData());
+        return (roll.evaluateSync({ minimize: true }).total + new Roll(String(weapon.system.damage), actor.getRollData()).evaluateSync({ maximize: true }).total) / 2;
+    } catch {
+        return 0;
+    }
+}
+
 async function memberWeapons(actor) {
     const out = [];
     for (const w of actor.items.filter((i) => i.type === 'weapon' && i.system.equipped)) {
         out.push({
-            item: w, id: w.id, isMelee: w.isMelee, isRanged: w.isRanged && !w.isThrown,
+            item: w, id: w.id, name: w.name, avgDamage: averageDamage(w, actor), pen: Number(w.system.penetration) || 0, isMelee: w.isMelee, isRanged: w.isRanged && !w.isThrown,
             maxRange: w.isRanged ? await maxRangeOf(actor, w) : 0,
             hasAmmo: !w.usesAmmo || Number(w.system.clip?.value) > 0,
             reach: w.isMelee && Number.isFinite(Number(w.system.range)) ? Number(w.system.range) : 0,
@@ -42,14 +51,15 @@ async function memberWeapons(actor) {
     return out;
 }
 
-export async function promptGroupAttack(mode) {
+export async function promptGroupAttack(mode, names = []) {
     const S = DarkHeresySettings.SETTINGS;
     const modifier = game.settings.get(game.system.id, mode === 'focus' ? S.groupFocusModifier : S.groupSplitModifier);
     const options = (entries, sel) => entries.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(l)}</option>`).join('');
     const content = `
         <div class="form-group"><label>Attack action</label><select name="action">${options(attackActionNames().map((n) => [n, n]), 'Standard Attack')}</select></div>
         <div class="form-group"><label>Aim</label><select name="aim">${options(Object.entries(aimModifiers()), 0)}</select></div>
-        <div class="form-group"><label>Weapon</label><select name="preference">${options([['auto', 'Auto (by distance)'], ['melee', 'Prefer melee'], ['ranged', 'Prefer ranged']], 'auto')}</select></div>
+        <div class="form-group"><label>Weapon choice</label><select name="weapon">${options([['', 'Auto (best)'], ...names.map((n) => [n, n])], '')}</select></div>
+        <div class="form-group"><label>Range preference</label><select name="preference">${options([['auto', 'Auto (by distance)'], ['melee', 'Prefer melee'], ['ranged', 'Prefer ranged']], 'auto')}</select></div>
         <div class="form-group"><label>Group modifier</label><input type="number" name="modifier" value="${modifier}" step="5"></div>`;
     const result = await foundry.applications.api.DialogV2.input({
         window: { title: mode === 'focus' ? 'Group Attack: Focus Fire' : 'Group Attack: Split Fire' },
@@ -58,17 +68,33 @@ export async function promptGroupAttack(mode) {
         rejectClose: false,
     });
     if (!result) return null;
-    return { action: result.action, aim: Number(result.aim) || 0, preference: result.preference, modifier: Number(result.modifier) || 0 };
+    return { action: result.action, aim: Number(result.aim) || 0, preference: result.preference, weapon: result.weapon || null, modifier: Number(result.modifier) || 0 };
 }
 
-export async function runGroupAttack(combat, rep, mode, settings) {
+const equippedWeapons = (actor) => actor.items.filter((i) => i.type === 'weapon' && i.system.equipped);
+
+/** The bodies that will attack: group members, or the snapshot members of a mob each with an in-memory actor. */
+export function buildAttackers(rep) {
+    const flag = mobFlag(rep.token);
+    if (flag) {
+        const scene = rep.token.parent;
+        return foundry.utils.deepClone(flag.members).map((m, i) => {
+            const own = memberActor(m, scene);
+            if (!own) game.dh.warn(`Mob member ${m.token.name} falls back to the mob's own actor`);
+            return { id: `${rep.id}:${i}`, name: m.token.name, actor: own ?? rep.actor, token: rep.token.object, member: m, own: !!own, mob: rep.token };
+        });
+    }
+    return [...(rep.group?.members ?? [rep])].filter((m) => !m.isDefeated)
+        .map((m) => ({ id: m.id, name: m.name, actor: m.actor, token: m.token?.object }));
+}
+
+export const weaponNames = (attackers) => [...new Set(attackers.flatMap((a) => (a.actor ? equippedWeapons(a.actor).map((w) => w.name) : [])))];
+
+export async function runGroupAttack(combat, rep, mode, settings, attackers = buildAttackers(rep)) {
     const mob = mobFlag(rep.token);
     const group = rep.group;
     const title = mob?.name ?? group?.name ?? rep.name;
-    const asAttacker = (m) => ({ id: m.id, name: m.name, actor: m.actor, token: m.token?.object });
-    const members = mob
-        ? mob.members.map((_, i) => ({ id: `${rep.id}:${i}`, name: `Body ${i + 1}`, actor: rep.actor, token: rep.token?.object }))
-        : [...(group?.members ?? [rep])].filter((m) => !m.isDefeated).map(asAttacker);
+    const members = attackers;
     const lines = [];
     const skip = (m, reason) => lines.push(`${esc(m.name)} → skipped (${esc(reason)})`);
 
@@ -87,12 +113,11 @@ export async function runGroupAttack(combat, rep, mode, settings) {
         const token = m.token;
         if (!token) return { ok: false, reason: 'no token on this scene' };
         if (!hasLineOfSight(token, target)) return { ok: false, reason: 'no line of sight' };
-        const key = m.actor.uuid;
-        if (!weaponCache.has(key)) weaponCache.set(key, await memberWeapons(m.actor));
-        const weapons = weaponCache.get(key).map((w) => ({ ...w, hasAmmo: !w.item.usesAmmo || Number(w.item.system.clip?.value) > 0 }));
+        if (!weaponCache.has(m.id)) weaponCache.set(m.id, await memberWeapons(m.actor));
+        const weapons = weaponCache.get(m.id).map((w) => ({ ...w, hasAmmo: !w.item.usesAmmo || Number(w.item.system.clip?.value) > 0 }));
         const distance = DHTargetedActionManager.tokenDistance(token, target);
         const halfSizes = (token.document.width + target.document.width - 2) / 2 * canvas.grid.distance;
-        const pick = chooseWeapon(weapons, Math.max(0, distance - halfSizes), settings.preference);
+        const pick = chooseWeapon(weapons, Math.max(0, distance - halfSizes), settings.preference, settings.weapon);
         return pick.weapon ? { ok: true, distance, weapon: pick.weapon } : { ok: false, reason: pick.reason };
     };
 
@@ -104,7 +129,9 @@ export async function runGroupAttack(combat, rep, mode, settings) {
             const r = await DHTargetedActionManager.performAutoWeaponAttack({
                 actor: p.member.actor, targetActor: p.target.actor, distance: p.distance, weapon: p.weapon.item,
                 action: settings.action, aim: settings.aim, modifier: settings.modifier,
+                speaker: p.member.mob ? ChatMessage.getSpeaker({ token: p.member.mob }) : null,
             });
+            if (r.ok && p.member.own) writeBackWeapon(p.member.member, p.weapon.item);
             if (r.ok) lines.push(`${esc(p.member.name)} → ${esc(p.target.name)} (${esc(p.weapon.item.name)}, ${p.distance}m)`);
             else skip(p.member, r.reason);
         } catch (err) {
@@ -113,6 +140,7 @@ export async function runGroupAttack(combat, rep, mode, settings) {
         }
     }
 
+    if (mob) await saveMembers(rep.token, attackers.map((a) => a.member));
     const mod = settings.modifier ? ` | Group modifier ${settings.modifier > 0 ? '+' : ''}${settings.modifier}` : '';
     await ChatMessage.implementation.create({
         content: `<div class="dh-group-attack"><h3>${esc(title)}: ${mode === 'focus' ? 'Focus' : 'Split'} Attack</h3>`

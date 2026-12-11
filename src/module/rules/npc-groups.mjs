@@ -61,21 +61,29 @@ export function turnEntries(sorted) {
     return sorted.filter((c) => !c.group || reps.get(c.group.id) === c);
 }
 
-/** Choose the weapon for a member. weapons: [{id, isMelee, isRanged, maxRange, hasAmmo, reach}] */
-export function chooseWeapon(weapons, distance, preference = 'auto') {
+const best = (list) => [...list].sort((a, b) => (b.avgDamage ?? 0) - (a.avgDamage ?? 0) || (b.pen ?? 0) - (a.pen ?? 0))[0];
+
+/**
+ * Choose the weapon for a member: the highest average damage (penetration breaks ties) among usable ones.
+ * weapons: [{id, name, isMelee, isRanged, maxRange, hasAmmo, reach, avgDamage, pen}]. `override` names a weapon
+ * to use when this member has it and it is usable.
+ */
+export function chooseWeapon(weapons, distance, preference = 'auto', override = null) {
     const melee = weapons.filter((w) => w.isMelee);
     const ranged = weapons.filter((w) => w.isRanged);
     if (!melee.length && !ranged.length) return { reason: 'no equipped weapon' };
     const inReach = melee.filter((w) => distance <= Math.max(MELEE_REACH, w.reach ?? 0));
     const inRange = ranged.filter((w) => distance <= w.maxRange * MAX_RANGE_FACTOR);
     const loaded = inRange.filter((w) => w.hasAmmo);
+    const forced = override && [...inReach, ...loaded].find((w) => w.name === override);
+    if (forced) return { weapon: forced };
     const wantMelee = preference === 'melee' || (preference === 'auto' && inReach.length);
-    if (wantMelee && inReach.length) return { weapon: inReach[0] };
+    if (wantMelee && inReach.length) return { weapon: best(inReach) };
     if (preference !== 'melee') {
-        if (loaded.length) return { weapon: loaded[0] };
+        if (loaded.length) return { weapon: best(loaded) };
         if (inRange.length) return { reason: 'out of ammunition' };
     }
-    if (inReach.length) return { weapon: inReach[0] };
+    if (inReach.length) return { weapon: best(inReach) };
     return { reason: ranged.length || melee.length ? 'out of range' : 'no equipped weapon' };
 }
 
