@@ -6,6 +6,7 @@
                 <div>
                     <h1>{{name}}</h1>
                     {{#if action}}<h2>{{action}}</h2>{{/if}}
+                    {{#if targetActor}}<h3>vs {{#if targetActor.token}}{{targetActor.token.name}}{{else}}{{targetActor.name}}{{/if}}</h3>{{/if}}
                     <h3>{{effectString}}</h3>
                     <div class="dh-roll__divider"></div>
 
