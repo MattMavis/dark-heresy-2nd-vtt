@@ -2,6 +2,7 @@ import { roll1d100, getDegree } from '../rolls/roll-helpers.mjs';
 import { grantRequisitionedItem } from '../rules/requisition.mjs';
 import { DhPromptDialog } from './prompt-dialog.mjs';
 import { nextSortState } from '../rules/table-sort.mjs';
+import { requestSubtletySpend } from '../sockets.mjs';
 
 export class RequisitionDialog extends DhPromptDialog {
     static DEFAULT_OPTIONS = {
@@ -87,6 +88,25 @@ export async function openRequisitionMenu(requisitionRollData) {
 }
 
 /**
+ * Whisper the Subtlety outcome to GMs.
+ *
+ * Its own message rather than a section of the requisition card: that card is rendered once by
+ * whoever made the roll and stored as HTML, so a role check inside it would test the sender,
+ * not each reader. A whisper is the only way to show this to GMs alone.
+ */
+async function sendSubtletyReport(context) {
+    const html = await foundry.applications.handlebars.renderTemplate(
+        'systems/dark-heresy-2nd/templates/chat/subtlety-chat.hbs', context,
+    );
+    await ChatMessage.create({
+        user: game.user.id,
+        content: html,
+        style: CONST.CHAT_MESSAGE_STYLES.OTHER,
+        whisper: ChatMessage.getWhisperRecipients('GM'),
+    });
+}
+
+/**
  * Resolve and send the combined Requisition Test to chat: one roll covering every
  * selected candidate, modifiers already summed onto `rollData.modifiers.requisition`
  * by RequisitionRollData.toggleCandidate(). Modelled on ForceFieldData's inline
@@ -115,15 +135,51 @@ export async function prepareRequisitionRoll(rollData) {
     // extrapolation of the single-item RAW rule onto a combined-basket test).
     const subtletyCost = rollData.subtletyCost;
     let subtletyError = false;
+    let subtletyFailureReason = '';
+    let subtletyPending = false;
+
     if (subtletyCost > 0 && rollData.warbandActor) {
-        try {
-            const currentValue = rollData.warbandActor.system.subtlety.value;
-            await rollData.warbandActor.update({ system: { subtlety: { value: Math.max(0, currentValue - subtletyCost) } } });
-        } catch (err) {
-            console.error('prepareRequisitionRoll: failed to update Warband Subtlety', err);
+        const tracker = rollData.warbandActor;
+        const before = Number(tracker.system?.subtlety?.value) || 0;
+
+        /*
+         * The tracker is GM-only by design -- players are not meant to see it, let alone own it.
+         * But Subtlety is spent BY players, and is paid whether the test succeeds or fails.
+         * Permissions cannot serve both: granting everyone Owner so the write succeeds hands
+         * them the very thing the tracker exists to keep from them.
+         *
+         * So a GM applies it. The player asks over the socket, a GM's client performs the
+         * update, and the result reaches everyone through the normal document update -- without
+         * the player ever having had permission to write it.
+         */
+        if (tracker.isOwner) {
+            try {
+                await tracker.update({ system: { subtlety: { value: Math.max(0, before - subtletyCost) } } });
+            } catch (err) {
+                console.error('prepareRequisitionRoll: failed to update Warband Subtlety', err);
+                subtletyError = true;
+                subtletyFailureReason = 'The Warband Tracker could not be updated. Apply it by hand.';
+            }
+        } else if (requestSubtletySpend(tracker.uuid, subtletyCost)) {
+            subtletyPending = true;
+        } else {
             subtletyError = true;
-            ui.notifications.warn('Failed to update the Warband Tracker\'s Subtlety -- you may not have permission to edit it.');
+            // No notification to the player: naming Subtlety to them is the thing being
+            // avoided. The whisper below tells the GM, who is the one who can fix it.
+            subtletyFailureReason = 'No GM is connected, so nothing could apply the cost. Apply it by hand.';
         }
+
+        // Whispered to GMs only. Subtlety is their information; the public card carries none.
+        await sendSubtletyReport({
+            actorName: rollData.sourceActor?.name ?? 'Unknown',
+            trackerName: tracker.name,
+            cost: subtletyCost,
+            before,
+            after: Math.max(0, before - subtletyCost),
+            pending: subtletyPending,
+            failed: subtletyError,
+            failureReason: subtletyFailureReason,
+        });
     }
 
     const granted = [];

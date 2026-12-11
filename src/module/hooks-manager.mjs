@@ -36,6 +36,7 @@ import { DarkHeresyCyberneticSheet } from './sheets/item/cybernetic-sheet.mjs';
 import { DarkHeresyForceFieldSheet } from './sheets/item/force-field-sheet.mjs';
 import { checkAndMigrateWorld } from './dark-heresy-migrations.mjs';
 import { DHTourMain } from './tours/main-tour.mjs';
+import { registerSocketHandlers } from './sockets.mjs';
 
 import * as documents from './documents/_module.mjs'
 
@@ -135,6 +136,8 @@ Enable Debug with: game.dh.debug = true
     static async ready() {
         console.log(`DH2e Loaded!`);
         await checkAndMigrateWorld();
+
+        registerSocketHandlers();
 
         game.tours.register(SYSTEM_ID, "main-tour", new DHTourMain());
 

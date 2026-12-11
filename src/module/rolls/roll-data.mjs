@@ -506,6 +506,13 @@ export class RequisitionRollData extends RollData {
         super();
         this.template = 'systems/dark-heresy-2nd/templates/prompt/requisition-prompt.hbs';
         this.modifiers['requisition'] = 0;
+        /*
+         * A free modifier the GM or player sets by hand, for the circumstances the basket
+         * cannot express -- a favour owed, a black-market contact, asking the wrong faction.
+         * Named `modifier` to match every other prompt in the system, so the field means the
+         * same thing wherever it appears.
+         */
+        this.modifiers['modifier'] = 0;
     }
 
     updateBaseTarget() {
@@ -573,6 +580,13 @@ export class RequisitionRollData extends RollData {
             return;
         }
         this.modifiers['requisition'] = Math.min(...this.selectedCandidates.map((c) => c.modifier));
+    }
+
+    // Subtlety is GM information: the Warband Tracker is not something players are meant
+    // to see at all. The prompt is rendered per-client, so unlike the chat card this test
+    // really does reflect whoever is looking at it.
+    get isGM() {
+        return game.user.isGM;
     }
 
     // Sum of each individually-negative-modifier selected candidate's own Subtlety
