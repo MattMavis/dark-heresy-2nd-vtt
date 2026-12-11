@@ -10,6 +10,8 @@ export class DarkHeresySettings {
         processActiveEffectsDuringCombat: 'active-effects-during-combat',
         requisitionMaxAvailability: 'requisition-max-availability',
         groupNpcInitiative: 'groupNpcInitiative',
+        groupFocusModifier: 'groupFocusModifier',
+        groupSplitModifier: 'groupSplitModifier',
 
     }
 
@@ -68,6 +70,21 @@ export class DarkHeresySettings {
             requiresReload: false,
             default: true,
             type: Boolean,
+            onChange: (on) => {
+                if (!game.user.isActiveGM) return;
+                for (const combat of game.combats) on ? combat.syncGroups() : combat.dissolveAll();
+            },
         });
+        for (const [key, def] of [['groupFocusModifier', -10], ['groupSplitModifier', 0]]) {
+            game.settings.register(SYSTEM_ID, DarkHeresySettings.SETTINGS[key], {
+                name: `DH.Settings.${key[0].toUpperCase()}${key.slice(1)}.Name`,
+                hint: `DH.Settings.${key[0].toUpperCase()}${key.slice(1)}.Hint`,
+                scope: 'world',
+                config: true,
+                restricted: true,
+                default: def,
+                type: Number,
+            });
+        }
     }
 }

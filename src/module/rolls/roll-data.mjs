@@ -9,6 +9,8 @@ import { hitDropdown } from '../rules/hit-locations.mjs';
 import { DarkHeresy } from '../rules/config.mjs';
 import { sortRows } from '../rules/table-sort.mjs';
 
+const MODIFIER_LABELS = { 'group-attack': 'Group attack' };
+
 export class RollData {
     difficulties = rollDifficulties();
     aims = aimModifiers();
@@ -140,7 +142,7 @@ export class RollData {
                 const value = Number.parseInt(this.modifiers[m]);
                 if (value !== 0) {
                     console.log(`Modifier ${m.toUpperCase()} value ${value}`, value !== 0);
-                    modifiers[m.toUpperCase()] = value;
+                    modifiers[MODIFIER_LABELS[m] ?? m.toUpperCase()] = value;
                 }
             } catch (err) {
                 game.dh.error('Error while calculate roll data modifiers:', err);
