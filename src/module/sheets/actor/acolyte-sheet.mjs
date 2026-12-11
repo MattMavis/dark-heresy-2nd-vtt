@@ -73,6 +73,9 @@ export class AcolyteSheet extends ActorContainerSheet {
             deleteAwardEntry(event, target) {
                 return this._deleteAwardEntry(event, target);
             },
+            customSpend(event, target) {
+                return this._customSpend(event, target);
+            },
         },
     };
 
@@ -220,6 +223,29 @@ export class AcolyteSheet extends ActorContainerSheet {
             return;
         }
         await openAwardMenu(this.actor);
+    }
+
+    /** GM-only: a free-form spend entry; a negative cost refunds. A pre-ledger Spent figure is kept as the opening entry. */
+    async _customSpend(event, target) {
+        event.preventDefault();
+        if (!game.user.isGM) return ui.notifications.warn('Only a GM may add a custom spend.');
+        const r = await foundry.applications.api.DialogV2.input({
+            window: { title: 'Custom Spend' },
+            content: `<div class="form-group"><label>What</label><input type="text" name="label" placeholder="e.g. Peer (Arbites)" autofocus></div>
+                <div class="form-group"><label>Cost</label><input type="number" name="cost" step="1" placeholder="negative to refund"></div>`,
+            ok: { label: 'Add' },
+            rejectClose: false,
+        });
+        const cost = Number(r?.cost);
+        if (!r?.label?.trim() || !cost) return;
+        const xp = this.actor.experience;
+        const ledger = [...(xp.ledger ?? [])];
+        const now = Date.now();
+        if (!ledger.length && Number(xp.used)) {
+            ledger.push({ id: foundry.utils.randomID(), kind: 'adjustment', source: 'legacy', cost: Number(xp.used), at: now - 1, label: 'Experience spent before spending was recorded as a history' });
+        }
+        ledger.push({ id: foundry.utils.randomID(), kind: 'other', source: 'gm', cost, at: now, label: r.label.trim() });
+        await this.actor.update({ 'system.experience.ledger': ledger });
     }
 
     /** GM-only, re-checked as in _deleteLedgerEntry. */
