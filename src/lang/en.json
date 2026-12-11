@@ -1,4 +1,12 @@
 {
+    "DH": {
+        "Settings": {
+            "GroupNpcInitiative": {
+                "Name": "Group NPC Initiative",
+                "Hint": "Roll initiative once per group of NPCs (all tokens of the same NPC actor) instead of once each, as the Core Rulebook describes. Each NPC still takes its own turn."
+            }
+        }
+    },
     "TYPES": {
         "Actor": {
             "acolyte": "Acolyte",

@@ -93,6 +93,7 @@ Enable Debug with: game.dh.debug = true
             warband: documents.DarkHeresyWarband,
 
         };
+        CONFIG.Combat.documentClass = documents.DarkHeresyCombat;
         CONFIG.Item.documentClass = DarkHeresyItem;
         CONFIG.ActiveEffect.documentClass = documents.DarkHeresyActiveEffect;
 

@@ -9,6 +9,7 @@ export class DarkHeresySettings {
         simplePsychicRolls: 'simple-psychic-rolls',
         processActiveEffectsDuringCombat: 'active-effects-during-combat',
         requisitionMaxAvailability: 'requisition-max-availability',
+        groupNpcInitiative: 'groupNpcInitiative',
 
     }
 
@@ -58,6 +59,15 @@ export class DarkHeresySettings {
             default: 'Average',
             type: String,
             choices: Object.fromEntries(DarkHeresy.items.availability.map((tier) => [tier, tier])),
+        });
+        game.settings.register(SYSTEM_ID, DarkHeresySettings.SETTINGS.groupNpcInitiative, {
+            name: 'DH.Settings.GroupNpcInitiative.Name',
+            hint: 'DH.Settings.GroupNpcInitiative.Hint',
+            scope: 'world',
+            config: true,
+            requiresReload: false,
+            default: true,
+            type: Boolean,
         });
     }
 }
