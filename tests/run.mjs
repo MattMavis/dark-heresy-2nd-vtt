@@ -31,6 +31,7 @@ const FILES = [
     'test-templates.mjs',
     'test-encounter-budget.mjs',
     'test-table-sort.mjs',
+    'test-group-initiative.mjs',
     'test-wiki-generator.mjs',
 ];
 
